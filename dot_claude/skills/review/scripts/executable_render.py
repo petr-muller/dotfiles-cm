@@ -88,17 +88,36 @@ def parse_frontmatter(fm):
     return scalars, nested
 
 
+# Repo context for code-location links: (base blob URL, e.g. https://github.com/o/r/blob/<sha>).
+BLOB_BASE = None
+LOC_RE = re.compile(r"(?<![\w/.=\"#:>-])((?:[\w@+.-]+/)*[\w@+-][\w@+.-]*\.\w+):(\d+)(?:[-\u2013](\d+))?(?![\w:])")
+
+
+def link_locs(escaped):
+    """Turn `path/file.go:10-17` references (already HTML-escaped text) into GitHub links."""
+    if not BLOB_BASE:
+        return escaped
+
+    def sub(m):
+        path, a, b = m.group(1), m.group(2), m.group(3)
+        frag = "#L%s" % a + ("-L%s" % b if b and b != a else "")
+        return '<a href="%s/%s%s">%s</a>' % (BLOB_BASE, path, frag, m.group(0))
+
+    return LOC_RE.sub(sub, escaped)
+
+
 def inline(s):
     # Swap code spans for placeholders so emphasis/links can wrap around them.
     codes = []
 
     def stash(m):
-        codes.append("<code>%s</code>" % html.escape(m.group(1)))
+        codes.append("<code>%s</code>" % link_locs(html.escape(m.group(1))))
         return "\x00%d\x00" % (len(codes) - 1)
 
     p = html.escape(re.sub(r"`([^`]*)`", stash, s), quote=False)
     p = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', p)
     p = re.sub(r"(?<![\w\"=/])(https?://[^\s<\x00]+[^\s<\x00.,;:)])", r'<a href="\1">\1</a>', p)
+    p = link_locs(p)
     p = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", p)
     p = re.sub(r"(?<![\w*])\*([^*\s][^*]*?)\*(?![\w*])", r"<em>\1</em>", p)
     return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], p)
@@ -232,6 +251,9 @@ def render(md_text):
 
     head = ["<h1>%s</h1>" % inline(title)]
     link = github_link(ref)
+    global BLOB_BASE
+    sha = meta.get("head_sha") or meta.get("main_sha")
+    BLOB_BASE = "https://github.com/%s/blob/%s" % (link[0], sha) if link and sha else None
     info = []
     if link:
         url = "https://github.com/%s/%s/%s" % (link[0], kind, link[1])
