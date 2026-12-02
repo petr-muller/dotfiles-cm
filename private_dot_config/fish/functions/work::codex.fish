@@ -38,9 +38,15 @@ function work::codex --description "Launch codex inside a work worktree (RH iden
         return 1
     end
 
-    if codex::sandbox::_resumable author $toplevel
+    if codex::sandbox::_resumable author $toplevel "$provider_flag"
         echo "Resuming existing session for $toplevel."
         codex_redhat_authoring_sandboxed $provider_flag resume --last
+        return
+    end
+
+    set -l handoff (codex::sandbox::_handoff author $toplevel | string collect)
+    if test -n "$handoff"
+        codex_redhat_authoring_sandboxed $provider_flag $model_args (string join " " -- $argv "" | string collect)"$handoff"
         return
     end
 

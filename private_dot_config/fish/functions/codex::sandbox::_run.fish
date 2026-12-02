@@ -48,6 +48,15 @@ function codex::sandbox::_run --description "Run codex (OpenAI) inside the revie
     set -l state_dir ~/.config/claude-sandbox/state
     set -l codex_sessions_dir $state_dir/codex-sessions-$identity-$worktree_key
     mkdir -p $codex_sessions_dir
+    # Remember the provider: codex refuses to resume a thread under a different
+    # model provider, so codex::sandbox::_resumable compares against this.
+    # Only on a fresh session: a resume keeps the original provider, and
+    # overwriting here would make the marker lie after a failed resume.
+    if not contains -- resume $args; or not test -f $codex_sessions_dir/.provider
+        set -q __codex_sandbox_provider[1]
+        and echo $__codex_sandbox_provider >$codex_sessions_dir/.provider
+        or echo enmaas >$codex_sessions_dir/.provider
+    end
 
     # AGENTS.md = host CLAUDE.md + a note clarifying that inside this sandbox
     # the worktree lives at /workspace (this container's fixed mount point,

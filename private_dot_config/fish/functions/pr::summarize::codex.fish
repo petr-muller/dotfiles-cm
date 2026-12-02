@@ -45,11 +45,18 @@ function pr::summarize::codex --description "Launch codex inside a PR summarize 
         return 1
     end
 
-    if codex::sandbox::_resumable reviewer $toplevel
+    if codex::sandbox::_resumable reviewer $toplevel "$provider_flag"
         echo "Resuming existing session for $toplevel."
         codex_redhat_sandboxed $provider_flag resume --last
         return
     end
 
-    codex_redhat_sandboxed $provider_flag $model_args "Summarizing PR #$pr_number in $org/$repo: $title"
+    set -l handoff (codex::sandbox::_handoff reviewer $toplevel | string collect)
+    set -l prompt "Summarizing PR #$pr_number in $org/$repo: $title"
+    test -n "$handoff"
+    and set prompt "$prompt
+
+$handoff"
+
+    codex_redhat_sandboxed $provider_flag $model_args "$prompt"
 end

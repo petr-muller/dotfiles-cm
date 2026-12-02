@@ -37,7 +37,7 @@ function pr::review::codex --description "Launch codex inside a PR review worktr
         return 1
     end
 
-    if codex::sandbox::_resumable reviewer $toplevel
+    if codex::sandbox::_resumable reviewer $toplevel "$provider_flag"
         echo "Resuming existing session for $toplevel."
         codex_redhat_sandboxed $provider_flag resume --last
         return
@@ -60,6 +60,12 @@ REVIEW.md already exists in this worktree from an earlier review of this PR. Do 
 
 This PR is a dependency bump (author: $author). Review it with the \$review:depbump skill ($skills/depbump/SKILL.md) rather than a generic full code review."
     end
+
+    set -l handoff (codex::sandbox::_handoff reviewer $toplevel | string collect)
+    test -n "$handoff"
+    and set prompt "$prompt
+
+$handoff"
 
     codex_redhat_sandboxed $provider_flag "$prompt"
 end

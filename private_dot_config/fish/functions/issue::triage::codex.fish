@@ -35,7 +35,7 @@ function issue::triage::codex --description "Launch codex inside an issue triage
         return 1
     end
 
-    if codex::sandbox::_resumable reviewer $toplevel
+    if codex::sandbox::_resumable reviewer $toplevel "$provider_flag"
         echo "Resuming existing session for $toplevel."
         codex_redhat_sandboxed $provider_flag resume --last
         return
@@ -50,6 +50,12 @@ function issue::triage::codex --description "Launch codex inside an issue triage
 
 TRIAGE.md already exists in this worktree from an earlier triage of this issue. Do NOT start a new triage. Run the \$triage:refresh skill (/home/claude/.agents/skills/triage/skills/refresh/SKILL.md) to inspect issue activity since that triage and update the artifacts or recommend a full re-triage."
     end
+
+    set -l handoff (codex::sandbox::_handoff reviewer $toplevel | string collect)
+    test -n "$handoff"
+    and set prompt "$prompt
+
+$handoff"
 
     codex_redhat_sandboxed $provider_flag "$prompt"
 end
