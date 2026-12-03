@@ -96,6 +96,18 @@ function codex::sandbox::_run --description "Run codex (OpenAI) inside the revie
             -e KUBECONFIG=/home/claude/.kube/config
     end
 
+    # Container-registry push credentials: author-only and per-worktree, same
+    # model as kube above (see claude::sandbox::_run) — pre-create with `work::registry::create` from
+    # inside the worktree. Mounted as ~/.docker/config.json (ko, crane,
+    # docker) and pointed at by REGISTRY_AUTH_FILE (podman, skopeo, buildah).
+    set -l registry_mount_args
+    set -l registry_auth_file ~/.config/claude-sandbox/registry/$worktree_key.auth.json
+    if test "$identity" = author; and test -f $registry_auth_file
+        set registry_mount_args \
+            -v "$registry_auth_file":/home/claude/.docker/config.json:ro,z \
+            -e REGISTRY_AUTH_FILE=/home/claude/.docker/config.json
+    end
+
     set -l jira_mount_args
     set -l jira_token_file ~/.config/claude-sandbox/secrets/jira-token
     set -l jira_config_file ~/.config/claude-sandbox/jira-config
@@ -144,6 +156,7 @@ function codex::sandbox::_run --description "Run codex (OpenAI) inside the revie
         -e VTE_VERSION="$VTE_VERSION" \
         (claude::sandbox::_worktree_git_mount $worktree) \
         $kube_mount_args \
+        $registry_mount_args \
         $jira_mount_args \
         $__claude_sandbox_extra_args
 

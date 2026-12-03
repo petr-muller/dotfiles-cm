@@ -127,6 +127,7 @@ RUN mkdir -p \
         /home/claude/.cache/sandbox-locks \
         /home/claude/.config/gcloud \
         /home/claude/.kube \
+        /home/claude/.docker \
         /home/claude/.agents/skills \
         /home/claude/.codex/sessions \
     && touch \
@@ -137,6 +138,7 @@ RUN mkdir -p \
         /home/claude/.claude.json \
         /home/claude/.config/gcloud/application_default_credentials.json \
         /home/claude/.kube/config \
+        /home/claude/.docker/config.json \
         /home/claude/.codex/AGENTS.md \
     && chmod 600 /home/claude/.claude/.credentials.json
 

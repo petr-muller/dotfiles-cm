@@ -91,12 +91,13 @@ function worktree::cleanup --description "From within a worktree: push if it's a
         end
     end
 
-    # Work worktrees may hold cluster credentials scoped to this worktree
-    # (work::kube::create) — tear those down while still inside it, before
+    # Work worktrees may hold cluster/registry credentials scoped to this
+    # worktree (work::kube::create, work::registry::create) — tear those down while still inside it, before
     # the directory (and the ability to resolve its worktree key) disappears.
     if string match -qr '^work-' -- $name
         work::kube::cleanup
         or echo "work::kube::cleanup failed — you may need to clean up cluster credentials manually (cluster::ro::cleanup)." >&2
+        work::registry::cleanup
     end
 
     # Any worktree type may have opted in to JIRA access

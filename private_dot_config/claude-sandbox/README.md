@@ -160,6 +160,28 @@ runtime-only and machine-local.
    calls it automatically for any `work-*` worktree before removing it, so
    normal worktree teardown cleans this up too without a separate step.
 
+6. (Optional, **author** identity only) For pushing container images (e.g.
+   to `quay.io/<you>`) from `work::claude` / `work::codex` sessions: from
+   inside a work worktree, run
+
+   ```
+   podman login quay.io            # once, on the host, if not logged in
+   work::registry::create          # or: -r REGISTRY, -f robot-auth.json
+   ```
+
+   It copies only that registry's entries (`quay.io` and `quay.io/<ns>`)
+   out of your host auth file into
+   `~/.config/claude-sandbox/registry/<worktree-key>.auth.json`; both
+   `_run` functions mount it read-only at `/home/claude/.docker/config.json`
+   and set `REGISTRY_AUTH_FILE` to it, so podman/skopeo/buildah and
+   ko/crane/docker all find it. Without `-f` it's **your own** login (full
+   push/delete on everything you own there); a Quay robot account's
+   downloaded docker `config.json` via `-f` scopes it to that robot's
+   repos. Credential helpers aren't supported, only inline `auth` entries.
+   Takes effect on the next session launch. `work::registry::cleanup`
+   removes it; `worktree::cleanup` calls that automatically. Like `kube/`,
+   `registry/` is runtime-only/machine-local, not chezmoi-managed.
+
 ## Codex (OpenAI) alternative — RH identity only
 
 `pr::review::codex`, `pr::summarize::codex`, `issue::triage::codex`, and
