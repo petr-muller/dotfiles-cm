@@ -84,7 +84,8 @@ have reachable ones, so report it as "no advisories".
 
 ```
 base=$(git merge-base HEAD <upstream>/<base-branch>)
-git worktree add --detach /tmp/depbump-base "$base"
+git clone -q --shared --no-checkout . /tmp/depbump-base
+git -C /tmp/depbump-base checkout -q --detach "$(git rev-parse "$base")"
 (cd /tmp/depbump-base && govulncheck -scan module -format json > /tmp/govuln-mod-base.json)
 govulncheck -scan module -format json > /tmp/govuln-mod-head.json
 
@@ -93,7 +94,7 @@ govulncheck -scan module -format json > /tmp/govuln-mod-head.json
 (cd /tmp/depbump-base && govulncheck -format json ./... > /tmp/govuln-base.json)
 govulncheck -format json ./... > /tmp/govuln-head.json
 
-git worktree remove --force /tmp/depbump-base
+rm -rf /tmp/depbump-base
 ```
 
 Compare the `finding` entries by OSV id. A `trace` runs from the vulnerable symbol

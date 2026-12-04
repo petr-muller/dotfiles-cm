@@ -25,7 +25,6 @@ function claude::sandbox::_worktree_git_mount --description "If <worktree>/.git 
         return 0
     end
 
-    echo -v
     # :z (shared), not :Z (private) — the canonical repo's .git is reachable
     # from every worktree of that repo, so concurrent sandboxed sessions
     # against different worktrees of the same repo legitimately mount this
@@ -33,5 +32,24 @@ function claude::sandbox::_worktree_git_mount --description "If <worktree>/.git 
     # container started last, leaving any other concurrently running
     # container's access to it stale (host-side "Permission denied" on any
     # read, even stat, from inside the other container).
+    echo -v
     echo "$canonical_git_dir":"$canonical_git_dir":z
+
+    # Other worktrees' directories don't exist inside the container, so to git
+    # they all look deleted: a `git worktree prune` (or gc) in here would drop
+    # their admin dirs for the host too. Make the registry read-only, except
+    # for this worktree's own entry (index, HEAD, ...). This also means
+    # `git worktree add` fails inside the sandbox.
+    set -l registry $canonical_git_dir/worktrees
+    set -l own_entry (realpath $admin_dir)
+    echo -v
+    echo "$registry":"$registry":ro,z
+    echo -v
+    echo "$own_entry":"$own_entry":z
+
+    # Our own entry is writable, so it must not look prunable either: expose
+    # the worktree's .git file at the host path the entry points back to. No
+    # relabel option, the /workspace mount already labels this file.
+    echo -v
+    echo "$git_file":(string trim (cat $admin_dir/gitdir)):ro
 end
