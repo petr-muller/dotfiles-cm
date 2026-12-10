@@ -1,4 +1,4 @@
-function worktree::prune::gc --description "Remove worktrees classified as broken or safe by worktree::prune::_classify, confirming each one before removal"
+function worktree::prune::gc --description "Remove worktrees classified as broken, safe or stale by worktree::prune::_classify, confirming each one before removal"
     set -l lines (worktree::prune::_classify $argv)
     or return $status
 
@@ -9,6 +9,7 @@ function worktree::prune::gc --description "Remove worktrees classified as broke
     set -l safe_orgs
     set -l safe_repos
     set -l safe_reasons
+    set -l stale_lines
     set -l likely_count 0
 
     for line in $lines
@@ -24,13 +25,25 @@ function worktree::prune::gc --description "Remove worktrees classified as broke
                 set -a safe_orgs $parts[3]
                 set -a safe_repos $parts[4]
                 set -a safe_reasons $parts[5]
+            case stale
+                set -a stale_lines $line
             case likely
                 set likely_count (math $likely_count + 1)
         end
     end
 
+    # Stale ones go through the same removal loop, after the safe ones.
+    # worktree::cleanup lists whatever would be lost and asks again.
+    for line in $stale_lines
+        set -l parts (string split -m4 \t -- $line)
+        set -a safe_paths $parts[2]
+        set -a safe_orgs $parts[3]
+        set -a safe_repos $parts[4]
+        set -a safe_reasons "STALE: $parts[5]"
+    end
+
     if test (count $broken_paths) -eq 0; and test (count $safe_paths) -eq 0
-        echo "Nothing in the broken or safe buckets — nothing to do. Run worktree::prune::scan for the full report."
+        echo "Nothing in the broken, safe or stale buckets — nothing to do. Run worktree::prune::scan for the full report."
         return 0
     end
 

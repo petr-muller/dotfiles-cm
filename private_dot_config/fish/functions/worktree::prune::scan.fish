@@ -1,4 +1,4 @@
-function worktree::prune::scan --description "Report which worktrees under ~/Projects/Worktrees are safe to remove (merged/closed PR or issue, clean tree) or broken (already gone from the canonical repo's registry)"
+function worktree::prune::scan --description "Report which worktrees under ~/Projects/Worktrees are safe to remove (merged/closed PR or issue with clean tree, or published artifacts), stale (long idle) or broken (already gone from the canonical repo's registry)"
     set -l lines (worktree::prune::_classify $argv)
     or return $status
 
@@ -6,6 +6,8 @@ function worktree::prune::scan --description "Report which worktrees under ~/Pro
     set -l broken_reasons
     set -l safe_paths
     set -l safe_reasons
+    set -l stale_paths
+    set -l stale_reasons
     set -l likely_paths
     set -l likely_reasons
     set -l manual_paths
@@ -21,6 +23,9 @@ function worktree::prune::scan --description "Report which worktrees under ~/Pro
             case safe
                 set -a safe_paths $parts[2]
                 set -a safe_reasons $parts[5]
+            case stale
+                set -a stale_paths $parts[2]
+                set -a stale_reasons $parts[5]
             case likely
                 set -a likely_paths $parts[2]
                 set -a likely_reasons $parts[5]
@@ -41,7 +46,7 @@ function worktree::prune::scan --description "Report which worktrees under ~/Pro
     end
 
     echo ""
-    echo "=== SAFE ("(count $safe_paths)") — merged/closed + clean; worktree::prune::gc will offer these ==="
+    echo "=== SAFE ("(count $safe_paths)") — merged/closed + clean, or artifacts published; worktree::prune::gc will offer these ==="
     for idx in (seq (count $safe_paths))
         echo "  $safe_paths[$idx]"
         echo "      $safe_reasons[$idx]"
@@ -49,6 +54,17 @@ function worktree::prune::scan --description "Report which worktrees under ~/Pro
     if test (count $safe_paths) -gt 0
         echo -n "  reclaimable: "
         du -sch $safe_paths 2>/dev/null | tail -1 | string split -f1 \t
+    end
+
+    echo ""
+    echo "=== STALE ("(count $stale_paths)") — long idle, possibly dirty; worktree::prune::gc will offer these ==="
+    for idx in (seq (count $stale_paths))
+        echo "  $stale_paths[$idx]"
+        echo "      $stale_reasons[$idx]"
+    end
+    if test (count $stale_paths) -gt 0
+        echo -n "  reclaimable: "
+        du -sch $stale_paths 2>/dev/null | tail -1 | string split -f1 \t
     end
 
     echo ""

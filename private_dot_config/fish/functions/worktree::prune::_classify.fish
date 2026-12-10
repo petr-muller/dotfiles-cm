@@ -1,6 +1,15 @@
-function worktree::prune::_classify --description "Internal: classify worktrees under ~/Projects/Worktrees as broken/safe/likely/manual for pruning. Emits tab-separated <bucket> <path> <org> <repo> <reason> lines to stdout; progress goes to stderr."
-    argparse 'repo=' -- $argv
+function worktree::prune::_classify --description "Internal: classify worktrees under ~/Projects/Worktrees as broken/safe/stale/likely/manual for pruning. Emits tab-separated <bucket> <path> <org> <repo> <reason> lines to stdout; progress goes to stderr."
+    argparse 'repo=' 'stale-days=' -- $argv
     or return 1
+
+    set -l stale_days 30
+    if set -q _flag_stale_days
+        if not string match -qr '^[0-9]+$' -- $_flag_stale_days
+            echo "Usage: --stale-days <number>" >&2
+            return 2
+        end
+        set stale_days $_flag_stale_days
+    end
 
     set -l base $HOME/Projects/Worktrees/github.com
     if not test -d $base
@@ -119,6 +128,26 @@ function worktree::prune::_classify --description "Internal: classify worktrees 
                 else
                     set reason "no merged PR found and could not resolve $remote's default branch"
                 end
+            end
+        end
+
+        # A review/triage worktree exists to produce its artifacts: once the
+        # remote branch has them, it's disposable even if the PR/issue is open.
+        if test $bucket != safe; and test (count $np) -eq 3
+            set -l published (worktree::prune::_published $path $org $repo $name)
+            if test -n "$published"
+                set bucket safe
+                set reason "$reason; artifacts already on $published"
+            end
+        end
+
+        # Anything not already safe, dirty or not, is stale once nobody has
+        # touched it for long enough.
+        if test $bucket != safe
+            set -l idle (worktree::prune::_idle_days $path)
+            if test -n "$idle"; and test $idle -ge $stale_days
+                set bucket stale
+                set reason "idle for $idle days; $reason"
             end
         end
 
