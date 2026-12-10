@@ -1,6 +1,11 @@
 [user]
   email = petr@muller.dev
   name = Petr Muller
+{{- /* Sign only on machines that have the key, or every commit would fail. */}}
+{{- $signingKey := joinPath .chezmoi.homeDir ".ssh/id_ecdsa_gh_signing_20261209.pub" }}
+{{- if stat $signingKey }}
+	signingkey = {{ $signingKey }}
+{{- end }}
 [alias]
   co = checkout
   lg = log --color --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(%cr) %C(bold blue)<%an>%Creset' --abbrev-commit
@@ -93,6 +98,9 @@
   autocorrect = prompt
 [commit]
   verbose = true
+{{- if stat $signingKey }}
+	gpgsign = true
+{{- end }}
 [rerere]
   enabled = true
   autoupdate = true
@@ -102,3 +110,9 @@
 [credential "https{{ .chezmoi.pathListSeparator }}{{ .chezmoi.pathSeparator }}{{ .chezmoi.pathSeparator }}gist.github.com"]
 	helper = 
 	helper = !{{ .chezmoi.pathSeparator }}usr{{ .chezmoi.pathSeparator }}bin{{ .chezmoi.pathSeparator }}gh auth {{ .chezmoi.config.git.command }}-credential
+{{- if stat $signingKey }}
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = {{ joinPath .chezmoi.homeDir ".ssh/allowed_signers" }}
+{{- end }}
