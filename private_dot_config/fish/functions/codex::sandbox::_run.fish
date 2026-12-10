@@ -121,6 +121,30 @@ function codex::sandbox::_run --description "Run codex (OpenAI) inside the revie
             -e JIRA_EMAIL="$jira_email"
     end
 
+    # Commit signing without exposing the key: author sessions only, opt-in via
+    # codex::sandbox::signing::enable, which runs a dedicated host ssh-agent
+    # holding just the signing key. Only that agent's socket (plus a gitconfig
+    # with gpg.format=ssh and the *public* key) enters the container; git reads
+    # it as the XDG global config, layered under the mounted ~/.gitconfig.
+    set -l signing_args
+    set -l signing_sock $XDG_RUNTIME_DIR/claude-sandbox-signing/agent.sock
+    set -l signing_cfg ~/.config/claude-sandbox/signing/gitconfig
+    if test "$identity" = author; and test -f $signing_cfg; and env SSH_AUTH_SOCK=$signing_sock ssh-add -l >/dev/null 2>&1
+        set signing_args \
+            -v "$signing_sock":/run/signing-agent.sock:z \
+            -e SSH_AUTH_SOCK=/run/signing-agent.sock \
+            -v "$signing_cfg":/home/claude/.config/git/config:ro,z
+        # Signed commits must carry the identity whose GitHub account owns the
+        # signing key, or they show as Unverified. The mounted ~/.gitconfig
+        # (bot identity) would win over the XDG config, so use env vars, which
+        # beat all config files.
+        set -l sign_name (git config -f ~/.gitconfig-redhat user.name)
+        set -l sign_email (git config -f ~/.gitconfig-redhat user.email)
+        set -a signing_args \
+            -e GIT_AUTHOR_NAME="$sign_name" -e GIT_COMMITTER_NAME="$sign_name" \
+            -e GIT_AUTHOR_EMAIL="$sign_email" -e GIT_COMMITTER_EMAIL="$sign_email"
+    end
+
     # See claude::sandbox::_run for the TERM/keep-id rationale — identical
     # here, same image/entrypoint.
     # Persistent Go caches, dedicated (not the host's) so a compromised
@@ -158,6 +182,7 @@ function codex::sandbox::_run --description "Run codex (OpenAI) inside the revie
         $kube_mount_args \
         $registry_mount_args \
         $jira_mount_args \
+        $signing_args \
         $__claude_sandbox_extra_args
 
     podman run $podman_args claude-review-sandbox:latest codex $codex_profile_args $args
